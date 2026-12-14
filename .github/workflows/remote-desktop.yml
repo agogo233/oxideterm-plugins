@@ -1,8 +1,6 @@
 name: Build remote connection plugins
 
 on:
-  push:
-    tags: ['rdp-v*', 'vnc-v*', 'mosh-v*', 'spice-v*', 'et-v*']
   workflow_dispatch:
     inputs:
       plugin:
@@ -57,8 +55,7 @@ jobs:
         with:
           workspaces: plugins/${{ matrix.plugin }}
       - run: npm ci --ignore-scripts
-      - if: startsWith(github.ref, 'refs/tags/')
-        run: node scripts/release-plugin.mjs prepare plugins/${{ matrix.plugin }}
+      - run: node scripts/release-plugin.mjs prepare plugins/${{ matrix.plugin }}
       - run: node scripts/build-remote-desktop.mjs ${{ matrix.plugin }}
       - name: Verify native package
         shell: bash
@@ -117,8 +114,7 @@ jobs:
           workspaces: plugins/${{ matrix.plugin }}
           key: remote-desktop-cross-${{ matrix.platform.target }}
       - run: npm ci --ignore-scripts
-      - if: startsWith(github.ref, 'refs/tags/')
-        run: node scripts/release-plugin.mjs prepare plugins/${{ matrix.plugin }}
+      - run: node scripts/release-plugin.mjs prepare plugins/${{ matrix.plugin }}
       - run: node scripts/build-remote-desktop.mjs ${{ matrix.plugin }}
       - name: Verify cross-compiled ELF package
         shell: bash
@@ -136,55 +132,3 @@ jobs:
           path: plugins/${{ matrix.plugin }}/dist/*.zip
           if-no-files-found: error
 
-  release:
-    needs: [package, package-linux-cross]
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist/remote-desktop
-          merge-multiple: true
-      - name: Record verified platform packages
-        env:
-          GH_REPO: ${{ github.repository }}
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          import { recordRelease } from './scripts/release-plugin.mjs';
-          import { readCatalog } from './scripts/catalog-source.mjs';
-          const tag = process.env.GITHUB_REF_NAME;
-          const name = tag.slice(0, tag.lastIndexOf('-v'));
-          const manifest = JSON.parse(fs.readFileSync(`plugins/${name}/plugin.json`));
-          if (tag !== `${name}-v${manifest.version}`) throw new Error('Release tag and manifest version differ');
-          const targets = ['aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu', 'loongarch64-unknown-linux-gnu', 'riscv64gc-unknown-linux-gnu', 'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc'];
-          const directory = 'dist/remote-desktop';
-          const catalog = readCatalog();
-          const updated = recordRelease(catalog, manifest, `https://github.com/${process.env.GH_REPO}/releases/download/${tag}`, targets.map(target => `${target}=${directory}/${name}-${manifest.version}-${target}.zip`));
-          fs.writeFileSync(`${directory}/catalog-entry.json`, JSON.stringify(updated.plugins.find(entry => entry.id === manifest.id), null, 2) + '\n');
-          for (const file of fs.readdirSync(directory)) {
-            if (file.endsWith('.zip') && !file.startsWith(`${name}-`)) fs.unlinkSync(`${directory}/${file}`);
-          }
-          fs.writeFileSync(`${directory}/release-notes.md`, `${manifest.name} ${manifest.version}\n\nRemote connection engine packages for macOS, Linux and Windows on x64 and ARM64. Requires OxideTerm ${manifest.engines.oxideterm}.\n`);
-          fs.appendFileSync(`${directory}/release-notes.md`, '\n' + fs.readFileSync('docs/catalog-upgrade-notice.md', 'utf8'));
-          NODE
-      - name: Publish immutable plugin release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          gh release create "$RELEASE_TAG" dist/remote-desktop/*.zip dist/remote-desktop/catalog-entry.json --verify-tag --title "$RELEASE_TAG" --notes-file dist/remote-desktop/release-notes.md --draft --latest=false
-          gh release edit "$RELEASE_TAG" --draft=false --latest=false
-
-  catalog:
-    needs: release
-    permissions:
-      contents: write
-    uses: ./.github/workflows/catalog.yml

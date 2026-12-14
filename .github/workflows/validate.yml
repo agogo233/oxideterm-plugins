@@ -1,14 +1,6 @@
 name: Validate plugin registry
 
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - 'README*.md'
-      - 'docs/**'
-      - 'AGENTS.md'
-      - '.agents/**'
   workflow_dispatch:
 
 permissions:
@@ -38,8 +30,6 @@ jobs:
       - run: node scripts/catalog.mjs generate
       - run: npm test
       - run: node scripts/validate-registry.mjs
-        env:
-          REGISTRY_BASE_REF: ${{ github.event.before }}
       - run: node scripts/validate-plugins.mjs
       - name: Install WASM target
         run: rustup target add wasm32-wasip1

@@ -1,8 +1,6 @@
 name: Build background material pack
 
 on:
-  push:
-    tags: ['background-*-v*']
   workflow_dispatch:
     inputs:
       plugin:
@@ -62,13 +60,4 @@ jobs:
           name: ${{ steps.identity.outputs.plugin }}-any
           path: plugins/${{ steps.identity.outputs.plugin }}/dist/*.zip
           if-no-files-found: error
-  release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/publish-plugin.yml
-    with:
-      plugin: ${{ needs.build.outputs.plugin }}
-      artifacts: ${{ needs.build.outputs.plugin }}-any
-      targets: any
+

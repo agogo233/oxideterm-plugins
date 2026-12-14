@@ -2,11 +2,6 @@ name: Build PDF preview plugin
 
 on:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish all six tested packages in one immutable plugin release
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -57,7 +52,6 @@ jobs:
           key: pdf-preview-${{ matrix.target }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('plugins/pdf-preview/Cargo.lock', 'plugins/pdf-preview/pdfium.json') }}
       - run: npm ci --ignore-scripts
       - name: Prepare compatibility
-        if: inputs.publish
         run: node scripts/release-plugin.mjs prepare plugins/pdf-preview
       - name: Build renderer and verify PDFium checksum
         run: npm --prefix plugins/pdf-preview run build
@@ -86,65 +80,9 @@ jobs:
           pattern: pdf-preview-package-*
           path: dist/pdf-preview
           merge-multiple: true
-      - name: Generate one release record from all six packages
-        if: inputs.publish
-        env:
-          GH_REPO: ${{ github.repository }}
-        run: |
-          node scripts/release-plugin.mjs prepare plugins/pdf-preview
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          import { recordRelease } from './scripts/release-plugin.mjs';
-          import { readCatalog } from './scripts/catalog-source.mjs';
-          import { validateRegistry } from './scripts/validate-registry.mjs';
-          const manifest = JSON.parse(fs.readFileSync('plugins/pdf-preview/plugin.json'));
-          const catalog = readCatalog();
-          const tag = `pdf-preview-v${manifest.version}`;
-          const targets = ['aarch64-apple-darwin', 'x86_64-apple-darwin', 'aarch64-unknown-linux-gnu', 'x86_64-unknown-linux-gnu', 'aarch64-pc-windows-msvc', 'x86_64-pc-windows-msvc'];
-          const packages = targets.map(target => `${target}=dist/pdf-preview/pdf-preview-${manifest.version}-${target}.zip`);
-          const updated = recordRelease(catalog, manifest, `https://github.com/${process.env.GH_REPO}/releases/download/${tag}`, packages);
-          validateRegistry(updated);
-          fs.writeFileSync('dist/pdf-preview/catalog-preview.json', JSON.stringify(updated, null, 2) + '\n');
-          fs.writeFileSync('dist/pdf-preview/catalog-entry.json', JSON.stringify(updated.plugins.find(plugin => plugin.id === manifest.id), null, 2) + '\n');
-          fs.writeFileSync('dist/pdf-preview/release-notes.md', `## 中文\n\nPDF 预览插件 ${manifest.version}，支持翻页、缩放和适应宽度。\n\n主程序要求：OxideTerm ${manifest.engines.oxideterm}\n\nmacOS、Linux、Windows 的 ARM64 和 x86_64 安装包均已通过实际 PDF 页面渲染检查。\n\n## English\n\nPDF Preview ${manifest.version} supports page navigation, zoom and fit-to-width.\n\nHost requirement: OxideTerm ${manifest.engines.oxideterm}\n\nAll six ARM64 and x86_64 packages for macOS, Linux and Windows passed PDF rendering checks.\n`);
-          fs.appendFileSync('dist/pdf-preview/release-notes.md', '\n' + fs.readFileSync('docs/catalog-upgrade-notice.md', 'utf8'));
-          JS
       - uses: actions/upload-artifact@v4
         with:
           name: pdf-preview-release
           path: dist/pdf-preview/
           if-no-files-found: error
 
-  publish:
-    needs: assemble
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    concurrency:
-      group: pdf-preview-release
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: pdf-preview-release
-          path: dist/pdf-preview
-      - name: Publish the complete plugin release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          version=$(node -p 'require("./plugins/pdf-preview/plugin.json").version')
-          tag="pdf-preview-v$version"
-          gh release create "$tag" dist/pdf-preview/*.zip dist/pdf-preview/catalog-entry.json \
-            --target "$GITHUB_SHA" --title "PDF Preview $version" \
-            --notes-file dist/pdf-preview/release-notes.md --draft --latest=false
-          gh release edit "$tag" --draft=false --latest=false
-
-  catalog:
-    needs: publish
-    permissions:
-      contents: write
-    uses: ./.github/workflows/catalog.yml

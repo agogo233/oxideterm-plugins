@@ -11,10 +11,6 @@ on:
         description: OxideTerm ref with the language loader and package verifier
         required: true
         default: main
-      publish:
-        description: Publish immutable plugin assets after validation
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -52,30 +48,12 @@ jobs:
           node --input-type=module <<'JS'
           import fs from "node:fs";
           const m = JSON.parse(fs.readFileSync(`dist/languages/${process.env.LANGUAGE}/plugin.json`));
-          fs.appendFileSync(process.env.GITHUB_ENV, `PLUGIN_ID=${m.id}\nPLUGIN_VERSION=${m.version}\nRELEASE_TAG=language-${process.env.LANGUAGE}-v${m.version}\n`);
+          fs.appendFileSync(process.env.GITHUB_ENV, `PLUGIN_ID=${m.id}\nPLUGIN_VERSION=${m.version}\n`);
           JS
-      - name: Generate marketplace record
-        env:
-          GH_REPO: ${{ github.repository }}
-        run: |
-          node scripts/release-plugin.mjs entry "dist/languages/$LANGUAGE" --release-url "https://github.com/$GH_REPO/releases/download/$RELEASE_TAG" --package "any=dist/languages/$PLUGIN_ID-$PLUGIN_VERSION.zip" --output dist/languages/catalog-entry.json
-          npm run check
+      - name: Validate generated package
+        run: npm run check
       - uses: actions/upload-artifact@v4
         with:
           name: language-${{ inputs.language }}
-          path: |
-            dist/languages/${{ env.PLUGIN_ID }}-${{ env.PLUGIN_VERSION }}.zip
-            dist/languages/catalog-entry.json
-      - name: Publish plugin assets
-        if: inputs.publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release create "$RELEASE_TAG" "dist/languages/$PLUGIN_ID-$PLUGIN_VERSION.zip" dist/languages/catalog-entry.json --target "$GITHUB_SHA" --title "$LANGUAGE language support $PLUGIN_VERSION" --generate-notes --notes-file docs/catalog-upgrade-notice.md --latest=false
+          path: dist/languages/${{ env.PLUGIN_ID }}-${{ env.PLUGIN_VERSION }}.zip
 
-  catalog:
-    needs: languages
-    if: inputs.publish
-    permissions:
-      contents: write
-    uses: ./.github/workflows/catalog.yml
