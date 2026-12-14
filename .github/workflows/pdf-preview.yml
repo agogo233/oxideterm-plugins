@@ -51,8 +51,6 @@ jobs:
             plugins/pdf-preview/dist/pdfium
           key: pdf-preview-${{ matrix.target }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('plugins/pdf-preview/Cargo.lock', 'plugins/pdf-preview/pdfium.json') }}
       - run: npm ci --ignore-scripts
-      - name: Prepare compatibility
-        run: node scripts/release-plugin.mjs prepare plugins/pdf-preview
       - name: Build renderer and verify PDFium checksum
         run: npm --prefix plugins/pdf-preview run build
       - name: Package native executable, engine and licenses

@@ -38,8 +38,6 @@ jobs:
       - run: node plugins/tailscale-hosts/scripts/check.mjs
       - run: node plugins/ansible-inventory/scripts/check.mjs
       - run: node --test scripts/host-sources.test.mjs
-      - run: node scripts/release-plugin.mjs prepare plugins/tailscale-hosts
-      - run: node scripts/release-plugin.mjs prepare plugins/ansible-inventory
       - run: node scripts/build-host-source.mjs tailscale-hosts --package
       - if: runner.os != 'Windows'
         run: node scripts/build-host-source.mjs ansible-inventory --package

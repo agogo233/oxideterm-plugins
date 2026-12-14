@@ -35,7 +35,6 @@ jobs:
         with:
           workspaces: plugins/${{ matrix.plugin }}
       - run: npm ci --ignore-scripts
-      - run: node scripts/release-plugin.mjs prepare plugins/${{ matrix.plugin }}
       - run: node scripts/build-acp-agent.mjs ${{ matrix.plugin }}
       - run: node scripts/verify-acp-agent.mjs ${{ matrix.plugin }}
       - uses: actions/upload-artifact@v4
@@ -77,7 +76,6 @@ jobs:
           workspaces: plugins/${{ matrix.plugin }}
           key: acp-cross-${{ matrix.platform.target }}
       - run: npm ci --ignore-scripts
-      - run: node scripts/release-plugin.mjs prepare plugins/${{ matrix.plugin }}
       - run: node scripts/build-acp-agent.mjs ${{ matrix.plugin }}
       - run: node scripts/verify-acp-agent.mjs ${{ matrix.plugin }}
       - uses: actions/upload-artifact@v4

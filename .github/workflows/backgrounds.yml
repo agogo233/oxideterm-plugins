@@ -52,7 +52,6 @@ jobs:
         env:
           PLUGIN: ${{ steps.identity.outputs.plugin }}
         run: |
-          node scripts/release-plugin.mjs prepare "plugins/$PLUGIN"
           node plugins/backgrounds/scripts/check.mjs "plugins/$PLUGIN"
           sh plugins/backgrounds/scripts/package.sh "plugins/$PLUGIN"
       - uses: actions/upload-artifact@v4

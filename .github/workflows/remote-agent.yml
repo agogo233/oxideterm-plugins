@@ -36,7 +36,6 @@ jobs:
           workspaces: upstream-oxideterm/agent -> target
           key: remote-agent-plugin
       - run: npm ci --ignore-scripts
-      - run: node scripts/release-plugin.mjs prepare plugins/remote-agent
       - name: Build static Linux musl remote agents
         working-directory: upstream-oxideterm
         run: ./scripts/build/build-agent.sh

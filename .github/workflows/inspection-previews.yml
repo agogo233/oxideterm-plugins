@@ -30,7 +30,6 @@ jobs:
       - run: rustup toolchain install 1.94.1-${{ matrix.platform.target }} --profile minimal
       - run: rustup default 1.94.1-${{ matrix.platform.target }}
       - run: npm ci --ignore-scripts
-      - run: node scripts/release-plugin.mjs prepare plugins/${{ matrix.plugin }}
       - run: node scripts/build-inspection-plugin.mjs ${{ matrix.plugin }}
       - run: node scripts/verify-inspection-plugin.mjs ${{ matrix.plugin }}
       - uses: actions/upload-artifact@v4
@@ -68,7 +67,6 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.94.1-x86_64-unknown-linux-gnu --target ${{ matrix.platform.target }}
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
-      - run: node scripts/release-plugin.mjs prepare plugins/${{ matrix.plugin }}
       - run: node scripts/build-inspection-plugin.mjs ${{ matrix.plugin }}
       - run: node scripts/verify-inspection-plugin.mjs ${{ matrix.plugin }}
       - uses: actions/upload-artifact@v4
